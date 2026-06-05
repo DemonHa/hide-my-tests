@@ -3,7 +3,7 @@
   "name": "Hide My Tests",
   "description": "Hide or mark matching files as viewed on GitHub pull request file pages.",
   "version": "0.1.0",
-  "permissions": ["activeTab", "storage"],
+  "permissions": ["activeTab", "scripting", "storage"],
   "host_permissions": ["https://github.com/*/*/pull/*"],
   "action": {
     "default_title": "Hide My Tests",

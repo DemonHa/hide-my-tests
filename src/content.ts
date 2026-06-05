@@ -11,6 +11,17 @@ import {
 import { loadSettings } from "./settings";
 import type { ActionStatus, ContentMessage, ExtensionSettings, FileMatch } from "./types";
 
+declare global {
+  interface Window {
+    __hideMyTestsMessageListener?: (
+      message: ContentMessage,
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: ActionStatus) => void,
+    ) => void;
+    __hideMyTestsObserver?: MutationObserver;
+  }
+}
+
 function getMatches(settings: ExtensionSettings) {
   const matchesPath = createPathMatcher(settings.patterns);
 
@@ -31,16 +42,19 @@ function createStatus(
   markedViewedCount = 0,
   message?: string,
 ): ActionStatus {
+  const files = getGitHubFileBlocks();
   const matches = getMatches(settings);
   const fileMatches = matches.map(toFileMatch);
 
   return {
     isGitHubPullFilesPage: isGitHubPullFilesPage(),
+    totalFileCount: files.length,
     matchedCount: matches.length,
     hiddenCount: fileMatches.filter((file) => file.hidden).length,
     viewedCount: fileMatches.filter((file) => file.viewed).length,
     markedViewedCount,
     matches: fileMatches,
+    detectedPaths: files.map((file) => file.path),
     message,
   };
 }
@@ -48,15 +62,33 @@ function createStatus(
 function preview(settings: ExtensionSettings) {
   clearPreview();
   for (const file of getMatches(settings)) {
+    if (file.block.hasAttribute(hiddenAttribute) || file.block.querySelector(`[${hiddenAttribute}]`)) {
+      continue;
+    }
+
     file.block.classList.add(previewClassName);
   }
 
   return createStatus(settings);
 }
 
+function canHideFileBlock(block: HTMLElement) {
+  if (block.hasAttribute(hiddenAttribute)) {
+    return false;
+  }
+
+  // If a container contains an already hidden file, do not hide the container
+  // on a later run. This keeps the action idempotent.
+  return !block.querySelector(`[${hiddenAttribute}]`);
+}
+
 function applyFilter(settings: ExtensionSettings) {
   clearPreview();
   for (const file of getMatches(settings)) {
+    if (!canHideFileBlock(file.block)) {
+      continue;
+    }
+
     file.block.classList.add(hiddenClassName);
     file.block.setAttribute(hiddenAttribute, "true");
   }
@@ -100,9 +132,22 @@ function handleMessage(message: ContentMessage): ActionStatus {
   }
 }
 
-chrome.runtime.onMessage.addListener((message: ContentMessage, _sender, sendResponse) => {
+if (window.__hideMyTestsMessageListener) {
+  chrome.runtime.onMessage.removeListener(window.__hideMyTestsMessageListener);
+}
+
+window.__hideMyTestsObserver?.disconnect();
+
+const messageListener = (
+  message: ContentMessage,
+  _sender: chrome.runtime.MessageSender,
+  sendResponse: (response?: ActionStatus) => void,
+) => {
   sendResponse(handleMessage(message));
-});
+};
+
+window.__hideMyTestsMessageListener = messageListener;
+chrome.runtime.onMessage.addListener(messageListener);
 
 let autoFilterTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -124,11 +169,13 @@ function scheduleAutoFilter() {
 
 scheduleAutoFilter();
 
-const observer = new MutationObserver(() => {
-  scheduleAutoFilter();
-});
+if (globalThis.chrome?.storage?.sync) {
+  window.__hideMyTestsObserver = new MutationObserver(() => {
+    scheduleAutoFilter();
+  });
 
-observer.observe(document.body, {
-  childList: true,
-  subtree: true,
-});
+  window.__hideMyTestsObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+  });
+}

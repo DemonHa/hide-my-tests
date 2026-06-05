@@ -11,15 +11,18 @@ export type GitHubFileBlock = {
 
 const fileBlockSelectors = [
   "[data-testid='file-diff-view']",
+  "[data-target='diff-file.container']",
+  "[data-target='diff-file.file']",
   ".js-file",
   ".file.js-file",
   ".file",
-  "[data-path]",
-  "[id^='diff-']",
 ];
 
 const pathSelectors = [
   "[data-path]",
+  "[data-clipboard-text]",
+  "[data-copy-feedback]",
+  "clipboard-copy[value]",
   "[data-testid='file-header'] a[title]",
   ".file-header a[title]",
   ".file-info a[title]",
@@ -31,12 +34,20 @@ const pathSelectors = [
 function cleanPathText(value: string) {
   return value
     .replace(/\b(?:Viewed|Not Viewed|Load diff|Display rich diff|Hide file contents)\b/g, " ")
+    .replace(/\b(?:Copy path|Expand all|Collapse all|File renamed without changes)\b/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
+function getPathLikeTokens(value: string) {
+  const cleaned = cleanPathText(value);
+  const tokens = cleaned.match(/[A-Za-z0-9_.@+~-]+(?:\/[A-Za-z0-9_.@+~-]+)*\.[A-Za-z0-9]+/g);
+
+  return tokens ?? [];
+}
+
 function isLikelyPath(value: string) {
-  return value.includes("/") || /\.[A-Za-z0-9]+$/.test(value);
+  return getPathLikeTokens(value).length > 0;
 }
 
 function closestFileBlock(element: Element) {
@@ -44,6 +55,18 @@ function closestFileBlock(element: Element) {
     const block = element.closest(selector);
     if (block instanceof HTMLElement) {
       return block;
+    }
+  }
+
+  const diffBlock = element.closest("[id^='diff-']");
+  if (diffBlock instanceof HTMLElement && diffBlock !== element) {
+    return diffBlock;
+  }
+
+  if (element instanceof HTMLHeadingElement) {
+    const wrapper = element.parentElement?.parentElement;
+    if (wrapper instanceof HTMLElement) {
+      return wrapper;
     }
   }
 
@@ -56,6 +79,16 @@ function readPathFromElement(element: Element) {
     return cleanPathText(dataPath);
   }
 
+  const clipboardText = element.getAttribute("data-clipboard-text");
+  if (clipboardText && isLikelyPath(clipboardText)) {
+    return cleanPathText(clipboardText);
+  }
+
+  const value = element.getAttribute("value");
+  if (value && isLikelyPath(value)) {
+    return cleanPathText(value);
+  }
+
   const title = element.getAttribute("title");
   if (title && isLikelyPath(title)) {
     return cleanPathText(title);
@@ -66,7 +99,8 @@ function readPathFromElement(element: Element) {
     return cleanPathText(ariaLabel);
   }
 
-  return cleanPathText(element.textContent ?? "");
+  const text = cleanPathText(element.textContent ?? "");
+  return getPathLikeTokens(text)[0] ?? text;
 }
 
 export function isGitHubPullFilesPage(location = window.location) {
@@ -92,13 +126,34 @@ export function getFilePath(block: HTMLElement) {
     }
   }
 
+  const textPath = getPathLikeTokens(block.textContent ?? "")[0];
+  if (textPath) {
+    return textPath;
+  }
+
   return "";
 }
 
 export function getViewedButton(block: HTMLElement) {
-  return block.querySelector<HTMLButtonElement>(
-    'button[aria-label="Not Viewed"], button[aria-label^="Not Viewed"]',
-  );
+  const candidates = [
+    block,
+    block.nextElementSibling,
+    block.parentElement,
+    block.parentElement?.nextElementSibling,
+    block.parentElement?.parentElement,
+  ].filter((element): element is HTMLElement => element instanceof HTMLElement);
+
+  for (const candidate of candidates) {
+    const button = candidate.querySelector<HTMLButtonElement>(
+      'button[aria-label="Not Viewed"], button[aria-label^="Not Viewed"]',
+    );
+
+    if (button) {
+      return button;
+    }
+  }
+
+  return null;
 }
 
 export function isFileViewed(block: HTMLElement) {
@@ -127,7 +182,7 @@ export function getGitHubFileBlocks(root: ParentNode = document): GitHubFileBloc
   }
 
   for (const header of Array.from(
-    root.querySelectorAll("[data-testid='file-header'], .file-header, h3"),
+    root.querySelectorAll("[data-testid='file-header'], .file-header, h3, h3[id^='diff-']"),
   )) {
     const block = closestFileBlock(header);
     if (block) {

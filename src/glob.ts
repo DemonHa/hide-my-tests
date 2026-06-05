@@ -63,8 +63,19 @@ export function createPathMatcher(patterns: string[]) {
 
   return (path: string) => {
     const normalized = normalizePath(path);
-    const basename = normalized.split("/").at(-1) ?? normalized;
+    const candidates = new Set([
+      normalized,
+      normalized.split("/").at(-1) ?? normalized,
+      ...normalized.split(/[\s"'`<>()\[\]{}]+/).filter(Boolean),
+    ]);
 
-    return matchers.some((matcher) => matcher.test(normalized) || matcher.test(basename));
+    return matchers.some((matcher) =>
+      Array.from(candidates).some((candidate) => {
+        const normalizedCandidate = normalizePath(candidate);
+        const basename = normalizedCandidate.split("/").at(-1) ?? normalizedCandidate;
+
+        return matcher.test(normalizedCandidate) || matcher.test(basename);
+      }),
+    );
   };
 }

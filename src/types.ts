@@ -17,11 +17,13 @@ export type FileMatch = {
 
 export type ActionStatus = {
   isGitHubPullFilesPage: boolean;
+  totalFileCount: number;
   matchedCount: number;
   hiddenCount: number;
   viewedCount: number;
   markedViewedCount: number;
   matches: FileMatch[];
+  detectedPaths: string[];
   message?: string;
 };
 

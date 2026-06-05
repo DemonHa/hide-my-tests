@@ -72,6 +72,26 @@ async function getActiveTabId() {
   return tab.id;
 }
 
+function isMissingReceiverError(error: unknown) {
+  return (
+    error instanceof Error &&
+    (error.message.includes("Could not establish connection") ||
+      error.message.includes("Receiving end does not exist"))
+  );
+}
+
+async function ensureContentScript(tabId: number) {
+  await chrome.scripting.insertCSS({
+    target: { tabId },
+    files: ["content.css"],
+  });
+
+  await chrome.scripting.executeScript({
+    target: { tabId },
+    files: ["content.js"],
+  });
+}
+
 async function sendContentMessage(
   type: ContentMessageType,
   settings: ExtensionSettings,
@@ -79,7 +99,16 @@ async function sendContentMessage(
   const tabId = await getActiveTabId();
   const message: ContentMessage = { type, settings } as ContentMessage;
 
-  return await chrome.tabs.sendMessage(tabId, message);
+  try {
+    return await chrome.tabs.sendMessage(tabId, message);
+  } catch (error) {
+    if (!isMissingReceiverError(error)) {
+      throw error;
+    }
+
+    await ensureContentScript(tabId);
+    return await chrome.tabs.sendMessage(tabId, message);
+  }
 }
 
 function renderStatus(status: ActionStatus) {
@@ -90,21 +119,32 @@ function renderStatus(status: ActionStatus) {
     return;
   }
 
+  if (status.totalFileCount === 0) {
+    statusSummary.textContent =
+      "Connected, but no GitHub file blocks were detected on this page. Scroll or refresh the Files changed tab, then try again.";
+    return;
+  }
+
   const markedText =
     status.markedViewedCount > 0 ? ` Marked ${status.markedViewedCount} viewed.` : "";
   statusSummary.textContent = `${status.matchedCount} match${
     status.matchedCount === 1 ? "" : "es"
-  }, ${status.hiddenCount} hidden, ${status.viewedCount} viewed.${markedText}`;
+  } across ${status.totalFileCount} files, ${status.hiddenCount} hidden, ${
+    status.viewedCount
+  } viewed.${markedText}`;
 
-  for (const match of status.matches.slice(0, 5)) {
+  const visiblePaths =
+    status.matches.length > 0 ? status.matches.map((match) => match.path) : status.detectedPaths;
+
+  for (const path of visiblePaths.slice(0, 5)) {
     const item = document.createElement("li");
-    item.textContent = match.path;
+    item.textContent = path;
     matchesList.append(item);
   }
 
-  if (status.matches.length > 5) {
+  if (visiblePaths.length > 5) {
     const item = document.createElement("li");
-    item.textContent = `+ ${status.matches.length - 5} more`;
+    item.textContent = `+ ${visiblePaths.length - 5} more`;
     matchesList.append(item);
   }
 }
@@ -134,6 +174,8 @@ async function runCommand(type: ContentMessageType) {
   }
 
   try {
+    statusSummary.textContent = "Running...";
+    matchesList.replaceChildren();
     renderStatus(await sendContentMessage(type, settings));
   } catch (error) {
     renderError(error);

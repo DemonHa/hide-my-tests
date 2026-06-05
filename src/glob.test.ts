@@ -31,6 +31,7 @@ describe("createPathMatcher", () => {
 
     expect(matches("src/github.test.ts")).toBe(true);
     expect(matches("src/github.test.tsx")).toBe(true);
+    expect(matches("emitters/typescript/src/emit-sdk.test.ts")).toBe(true);
     expect(matches("src/github.ts")).toBe(false);
   });
 
@@ -38,5 +39,13 @@ describe("createPathMatcher", () => {
     const matches = createPathMatcher(["*.test.ts"]);
 
     expect(matches("src/github.test.ts")).toBe(true);
+  });
+
+  test("matches paths embedded in GitHub header text", () => {
+    const matches = createPathMatcher(["**/*.test.ts"]);
+
+    expect(
+      matches("emitters/typescript/src/emit-sdk.test.ts Viewed 1 change")
+    ).toBe(true);
   });
 });

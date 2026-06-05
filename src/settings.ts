@@ -43,13 +43,26 @@ export function normalizeSettings(value: Partial<ExtensionSettings> = {}): Exten
   };
 }
 
+function getSyncStorage() {
+  return globalThis.chrome?.storage?.sync;
+}
+
 export async function loadSettings(): Promise<ExtensionSettings> {
-  const stored = await chrome.storage.sync.get(defaultSettings);
+  const storage = getSyncStorage();
+  if (!storage) {
+    return defaultSettings;
+  }
+
+  const stored = await storage.get(defaultSettings);
   return normalizeSettings(stored);
 }
 
 export async function saveSettings(settings: ExtensionSettings): Promise<ExtensionSettings> {
   const normalized = normalizeSettings(settings);
-  await chrome.storage.sync.set(normalized);
+  const storage = getSyncStorage();
+  if (storage) {
+    await storage.set(normalized);
+  }
+
   return normalized;
 }
