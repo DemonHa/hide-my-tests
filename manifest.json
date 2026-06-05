@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Hide My Tests",
+  "description": "Hide or mark matching files as viewed on GitHub pull request file pages.",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "storage"],
+  "host_permissions": ["https://github.com/*/*/pull/*"],
+  "action": {
+    "default_title": "Hide My Tests",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*/*/pull/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

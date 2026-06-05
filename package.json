@@ -1,9 +1,15 @@
 {
   "name": "hidemytests",
-  "module": "src/index.ts",
+  "module": "src/content.ts",
   "type": "module",
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/chrome": "^0.1.43"
   },
   "peerDependencies": {
     "typescript": "^5"

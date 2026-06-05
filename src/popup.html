@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="./popup.css" />
+    <title>Hide My Tests</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="header">
+        <div>
+          <p class="eyebrow">GitHub PR helper</p>
+          <h1>Hide My Tests</h1>
+        </div>
+      </header>
+
+      <section class="card">
+        <label class="label" for="patterns">Glob patterns</label>
+        <textarea id="patterns" rows="4" spellcheck="false"></textarea>
+        <div class="field-footer">
+          <span>One glob per line</span>
+          <button id="reset-patterns" class="link-button" type="button">Reset defaults</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <p class="label">Action</p>
+        <div class="segmented" role="radiogroup" aria-label="Action">
+          <label>
+            <input type="radio" name="mode" value="filter" />
+            <span>Filter files</span>
+          </label>
+          <label>
+            <input type="radio" name="mode" value="markViewed" />
+            <span>Mark viewed</span>
+          </label>
+        </div>
+
+        <label class="toggle">
+          <input id="auto-run" type="checkbox" />
+          <span>Auto-run filter on PR files pages</span>
+        </label>
+        <label class="toggle">
+          <input id="confirm-mark" type="checkbox" />
+          <span>Confirm before marking viewed</span>
+        </label>
+      </section>
+
+      <section class="actions">
+        <button id="preview" class="secondary" type="button">Preview matches</button>
+        <button id="apply" class="primary" type="button">Hide matching files</button>
+        <button id="clear" class="ghost" type="button">Clear filter</button>
+      </section>
+
+      <section class="status" aria-live="polite">
+        <p id="status-summary">Open a GitHub PR files page to begin.</p>
+        <ul id="matches"></ul>
+      </section>
+    </main>
+
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>
